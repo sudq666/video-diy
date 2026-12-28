@@ -56,6 +56,16 @@ fun TvDeveloperScreen() {
     var pendingNew by remember { mutableStateOf("") }
     var tries by remember { mutableIntStateOf(0) }
 
+    // 结构在「密码键盘 ↔ 开关列表」之间切换时重新落一次焦点，避免解锁后遥控器没有焦点可走。
+    val registry = app.iduanju.ui.tv.focus.LocalTvRegistry.current
+    androidx.compose.runtime.LaunchedEffect(unlocked, prompt) {
+        val target = if (unlocked) "dev:row:adult" else "dev:digit:1"
+        repeat(6) {
+            if (registry.requestFocus(target)) return@LaunchedEffect
+            kotlinx.coroutines.delay(60)
+        }
+    }
+
     TvPage(routeKey = TvRoutes.DEVELOPER, initialFocus = { "dev:digit:1" }) {
         TvPageShell {
             PageHeader()

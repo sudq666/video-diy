@@ -4,8 +4,8 @@
 
 - 黑底 + 顶部纯文字分类 tab（只显示当前选中订阅源的分类）+ 图标工具条 + 5 列竖版海报墙
 - 工具条「线路」= 订阅源切换，只列出**自己已经打开**的订阅源
-- 手机 / 平板入口已移除，只保留 TV（LEANBACK）入口
 - 成人开关从片源页与「我的」常规列表撤掉，收进 **我的 → 开发者模式**（4 位数字密码保护，密码可修改）
+- 入口保留 `LAUNCHER` + `LEANBACK_LAUNCHER` 双声明：部分电视盒子桌面只列 `LAUNCHER` 应用，删掉会让图标消失；TV 界面（`LEANBACK_LAUNCHER`）是唯一主界面
 
 ## 构建
 
@@ -23,7 +23,7 @@ cd android
 
 App 内「我的 → 检查更新」读取本仓库的 GitHub Releases：
 
-- Release tag 形如 `v1.0.39-android`，正文写更新说明
+- Release tag 形如 `v1.0.40-android`，正文写更新说明
 - 资产里放一个 `.apk`（当前为 `video-diy-<version>-android.apk`）
 - 下载通道：自建/公共镜像前缀（「更新加速镜像」）优先，GitHub 直连兜底
 

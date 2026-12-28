@@ -31,6 +31,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.iduanju.core.hongguo.HGSeries
 import app.iduanju.ui.Routes
 import app.iduanju.ui.home.BoardCache
+import app.iduanju.ui.home.HomeCacheRevision
 import app.iduanju.ui.home.HomeFeedState
 import app.iduanju.ui.theme.IdjThemeColors
 import app.iduanju.ui.tv.TvRoutes
@@ -73,19 +74,19 @@ fun TvHomeScreen(state: TvHomeState = viewModel(), feed: HomeFeedState = viewMod
 }
 
 /** 顶部分类：一个 Tab 就是一个分类，选中后网格展示该分类下的内容。 */
-private data class HomeCat(val key: String, val label: String, val boardId: String?)
+private data class HomeCat(val key: String, val label: String, val boardIds: List<String>)
 
 /**
- * 分类来源规则：订阅源给了多个分组 Tab 就用分组名；只给一个分组时用分组下的榜单/分类，
- * 这样不同插件都能得到「一行多个分类」的影视仓观感。
+ * 分类来源规则：订阅源给了多个分组 Tab 就用分组名，并把该分组下所有榜单拼成一面墙；
+ * 只给一个分组时用分组下的榜单/分类，这样不同插件都能得到「一行多个分类」的影视仓观感。
  */
 private fun categoriesOf(ctx: TvHomeContext): List<HomeCat> {
     val page = ctx.page ?: return emptyList()
     if (page.tabs.size > 1) {
-        return page.tabs.map { tab -> HomeCat("tab:${tab.id}", tab.label, tab.boards.firstOrNull()?.id) }
+        return page.tabs.map { tab -> HomeCat("tab:${tab.id}", tab.label, tab.boards.map { it.id }) }
     }
     val boards = page.standaloneBoards.ifEmpty { page.tabs.firstOrNull()?.boards.orEmpty() }
-    return boards.map { board -> HomeCat("board:${board.id}", board.title, board.id) }
+    return boards.map { board -> HomeCat("board:${board.id}", board.title, listOf(board.id)) }
 }
 
 @Composable
@@ -218,7 +219,12 @@ private fun ToolItem(key: String, label: String, icon: TvIcon, onClick: () -> Un
 @Composable
 private fun PosterWall(cat: HomeCat?, isContentLoading: Boolean, sourceLabel: String) {
     val navigate = LocalTvNavigate.current
-    val items: List<HGSeries> = cat?.boardId?.let { BoardCache.items[it] }.orEmpty()
+    val boardIds = cat?.boardIds.orEmpty()
+    // 同一分类下可能挂多个榜单：按榜单顺序拼接，并用 seriesId 去重，避免重复海报。
+    val items: List<HGSeries> = remember(boardIds, HomeCacheRevision.value) {
+        val seen = LinkedHashSet<String>()
+        boardIds.flatMap { id -> BoardCache.items[id].orEmpty() }.filter { seen.add(it.seriesId) }
+    }
     val width = posterWidth()
     val rows = remember(items) { items.chunked(COLUMNS) }
     if (items.isEmpty()) {

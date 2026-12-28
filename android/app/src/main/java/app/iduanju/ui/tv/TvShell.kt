@@ -24,7 +24,7 @@ private val PageStartPadding = 48.dp
 private const val SCROLL_KEY = "scroll"
 
 /**
- * 可纵向滚动的页面骨架：一级页左侧为悬浮玻璃导航轨留出 92dp（对齐 PC 端）；滚动位置按页面记忆。
+ * 可纵向滚动的页面骨架：影视仓布局没有悬浮导航轨，一级页与二级页统一 48dp 左侧留白（对齐影视仓截图）；滚动位置按页面记忆。
  */
 @Composable
 fun TvPageShell(
