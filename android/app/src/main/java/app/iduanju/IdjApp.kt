@@ -89,6 +89,8 @@ class IdjApp : Application(), coil.ImageLoaderFactory {
         app.iduanju.core.hls.HLSAdFilter.enabled = getSharedPreferences("idj", MODE_PRIVATE).getBoolean("stv.hls.adstrip", true)
         library = LibraryStore(this)
         plugins = app.iduanju.plugin.PluginStore(this)
+        // 内置订阅（assets/subscriptions.json）：首次启动写入订阅列表，插件按需安装
+        runCatching { plugins.seedBundledSubscription() }
         pluginAccounts = app.iduanju.plugin.PluginAccountManager(this)
         tdlib = app.iduanju.tg.TDLibService(this)
         tdlib.bootstrapAsync()

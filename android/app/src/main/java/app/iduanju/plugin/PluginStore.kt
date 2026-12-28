@@ -850,6 +850,26 @@ class PluginStore(private val ctx: Context,
     /** iOS bundles adult comic plugins under 推荐插件 (never auto-installed). */
     fun bundled(): List<String> = runCatching { ctx.assets.list("plugins")?.filter { it.endsWith(".idjplugin") }?.sorted() ?: emptyList() }.getOrDefault(emptyList())
     fun bundledText(name: String): String = ctx.assets.open("plugins/$name").use { it.readBytes().toString(Charsets.UTF_8) }
+
+    /**
+     * 内置订阅：安装包自带 `assets/subscriptions.json`（插件清单，不占体积、不下载插件本体），
+     * 首次启动写入「已添加订阅」，之后插件清单按需从订阅里的 manifest 地址下载安装。
+     * 只写一次，用户自己删掉订阅后不再强塞。
+     */
+    fun seedBundledSubscription(force: Boolean = false) {
+        if (!force && sp.getBoolean(BUNDLED_SUB_SEEDED, false)) return
+        val seeded = runCatching {
+            val text = ctx.assets.open("subscriptions.json").use { it.readBytes().toString(Charsets.UTF_8) }
+            app.iduanju.core.plugin.PluginSubscription.apply(text, BUNDLED_SUBSCRIPTION_URL)
+        }.getOrNull() ?: return
+        if (seeded.plugins.isEmpty()) return
+        onMainSync {
+            subscriptions.removeAll { it.url == seeded.url }
+            subscriptions.add(seeded)
+            saveSubs()
+        }
+        sp.edit().putBoolean(BUNDLED_SUB_SEEDED, true).apply()
+    }
     /** (file, manifest) for 推荐插件; unparsable files and native built-in duplicates are skipped. */
     fun bundledManifests(): List<Pair<String, PluginManifest>> = bundled().mapNotNull { f ->
         runCatching { f to PluginBundle.parse(bundledText(f)).manifest }.getOrNull()
@@ -861,6 +881,9 @@ class PluginStore(private val ctx: Context,
         const val SUBS = "stv.plugins.subscriptions"
         const val ALLOW_INSECURE = "stv.plugins.allowInsecureURLs"
         const val AUTO_REFRESH_SUBS_INTERVAL_MS = 6L * 3600_000L
+        /** 内置订阅的源地址：插件清单从 assets/subscriptions.json 读，插件本体仍按此地址解析相对路径下载。 */
+        const val BUNDLED_SUBSCRIPTION_URL = "https://gh-proxy.org/https://raw.githubusercontent.com/StudyOnway/idj-sources/main/subscription.json"
+        const val BUNDLED_SUB_SEEDED = "stv.plugins.sub.bundled.seeded"
 
         fun isPlayableVideoType(type: String): Boolean = type == "video" || type == "shortdrama" || type == "live"
         fun isVodType(type: String): Boolean = type == "video" || type == "shortdrama"
