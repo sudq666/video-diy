@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.iduanju.ui.theme.IdjColors
 import app.iduanju.ui.theme.IdjThemeColors
@@ -47,6 +48,7 @@ fun TvButton(
     nav: Map<TvKey.Direction, String> = emptyMap(),
     icon: (@Composable () -> Unit)? = null,
     retainFocusWhenDisabled: Boolean = false,
+    horizontalPadding: Dp = TvDimens.spaceXl,
 ) {
     val focus = tvFocus(key = key, onClick = onClick, shape = PillShape, zone = zone, nav = nav, enabled = enabled, retainFocusWhenDisabled = retainFocusWhenDisabled)
     val colors = buttonColors(tone, focus.focused, IdjThemeColors)
@@ -54,7 +56,7 @@ fun TvButton(
     Row(
         modifier.then(focus.modifier).height(TvDimens.controlHeight)
             .background(colors.background, PillShape).then(stroke)
-            .padding(horizontal = TvDimens.spaceXl),
+            .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
