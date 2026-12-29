@@ -35,7 +35,19 @@ private const val TRANSITION_MS = 160
 @Composable
 fun TvNavHost(nav: NavHostController, modifier: Modifier = Modifier) {
     val legacy = android.os.Build.VERSION.SDK_INT <= android.os.Build.VERSION_CODES.M
-    androidx.compose.runtime.CompositionLocalProvider(app.iduanju.ui.tv.focus.LocalTvNavigate provides { nav.navigate(it) }) {
+    // 一级 Tab 走 saveState/restoreState 切换，二级页普通压栈（对齐手机端 RootScreen 的导航区分）。
+    val tvNavigate: (String) -> Unit = { route ->
+        if (route in TvRoutes.TABS) {
+            nav.navigate(route) {
+                popUpTo(nav.graph.startDestinationId) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        } else {
+            nav.navigate(route)
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(app.iduanju.ui.tv.focus.LocalTvNavigate provides tvNavigate) {
     val isTabSwitch: androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.() -> Boolean = {
         initialState.destination.route in TvRoutes.TABS && targetState.destination.route in TvRoutes.TABS
     }
