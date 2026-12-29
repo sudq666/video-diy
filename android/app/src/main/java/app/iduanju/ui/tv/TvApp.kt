@@ -59,7 +59,15 @@ fun TvApp(activity: TvActivity) {
         when {
             overlays.closeTop() -> Unit
             hooks.pageBack?.invoke() == true -> Unit
-            !tab.isAtRoot -> nav.popBackStack()
+            !tab.isAtRoot -> {
+                // 二级页先直接退回到首页这一层；退不动（栈状态不一致）时兜底清空栈回到首页。
+                if (!nav.popBackStack(TvRoutes.HOME, inclusive = false)) {
+                    nav.navigate(TvRoutes.HOME) {
+                        popUpTo(nav.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
             else -> backAtTabRoot(registry, nav, tab.current, exit)
         }
     }
