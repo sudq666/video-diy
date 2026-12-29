@@ -53,21 +53,6 @@ private const val RESULT_COLUMNS = 8
 private const val SEED_SALT = 1L
 private const val RANK_SCRIM_ALPHA = 0.80f
 
-fun searchSourceKey(id: String?) = "search:source:${id ?: "all"}"
-
-/** 原版 v1.0.8 秒选片源条：「全站并发」+ 各已启用片源，单选；选中项预置为分区记忆。 */
-@Composable
-fun SearchSourceStrip(vm: TvSearchState, sources: List<app.iduanju.ui.tv.source.TvSource>) {
-    if (sources.size < 2) return
-    Row(Modifier.fillMaxWidth().padding(bottom = TvDimens.spaceMd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceMd)) {
-        Text("秒选片源", color = IdjThemeColors.text.copy(alpha = 0.64f), fontSize = TvDimens.textMeta)
-        SearchChipRow(Modifier.weight(1f)) {
-            TvChip(searchSourceKey(null), ALL_SOURCES_LABEL, { vm.selectSource(null) }, isSelected = vm.activeSource(sources) == null, zone = "search:sources")
-            sources.forEach { s -> TvChip(searchSourceKey(s.id), s.name, { vm.selectSource(s.id) }, isSelected = vm.sourceId == s.id, zone = "search:sources") }
-        }
-    }
-}
-
 /** Keep every chip reachable on narrow TV viewports instead of collapsing the row tail. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
