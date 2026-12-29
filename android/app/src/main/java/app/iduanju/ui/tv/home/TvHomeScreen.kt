@@ -148,7 +148,7 @@ private fun HomeTextTab(key: String, label: String, selected: Boolean, onClick: 
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = focus.modifier.padding(horizontal = TvDimens.spaceSm, vertical = 4.dp),
+        modifier = focus.modifier.padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
         Text(
             label, color = color, fontSize = TvDimens.textBody, maxLines = 1,
@@ -197,7 +197,7 @@ private fun HomeToolbar(context: TvHomeContext, state: TvHomeState) {
     }
     Row(
         Modifier.fillMaxWidth().padding(top = TvDimens.spaceSm),
-        horizontalArrangement = Arrangement.spacedBy(TvDimens.spaceSm),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ToolItem("home:tool:history", "历史", TvIcon.History) { navigate(TvRoutes.HISTORY) }
@@ -212,7 +212,7 @@ private fun HomeToolbar(context: TvHomeContext, state: TvHomeState) {
 
 @Composable
 private fun ToolItem(key: String, label: String, icon: TvIcon, onClick: () -> Unit) {
-    TvButton(key, label, onClick, icon = { TvIconView(icon, tint = IdjThemeColors.secondary, size = 15.dp) })
+    TvButton(key, label, onClick, icon = { TvIconView(icon, tint = IdjThemeColors.secondary, size = 15.dp) }, horizontalPadding = 12.dp)
 }
 
 /** 5 列海报墙：按屏幕宽度均分铺满；内容较多时末行给出「查看全部」。 */
