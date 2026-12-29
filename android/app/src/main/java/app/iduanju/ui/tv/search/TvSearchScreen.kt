@@ -98,7 +98,6 @@ private fun SearchSide(vm: TvSearchState, sources: List<TvSource>, onSubmit: () 
 private fun SearchMain(vm: TvSearchState, sources: List<TvSource>, open: (String) -> Unit, modifier: Modifier, onMore: () -> Unit) {
     CompositionLocalProvider(LocalTvCatchAll provides SEARCH_MAIN) {
         Column(modifier) {
-            SearchSourceStrip(vm, sources)
             SearchContent(vm, sources, open, onMore)
         }
     }
