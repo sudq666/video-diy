@@ -36,7 +36,7 @@ jobs:
         id: gate
         run: |
           force="${{ github.event_name == 'workflow_dispatch' && inputs.force || 'false' }}"
-          if [ "${{ steps.chk.outputs.chk }}" = "true" ] || [ "$force" = "true" ]; then
+          if [ "${{ steps.chk.outputs.changed }}" = "true" ] || [ "$force" = "true" ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
           else
             echo "go=false" >> "$GITHUB_OUTPUT"
