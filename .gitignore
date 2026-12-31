@@ -17,3 +17,6 @@ Thumbs.db
 
 # logs / temp
 *.log
+
+# 签名材料（公开仓不入库，签名密钥走 GitHub Secrets）
+signing/
