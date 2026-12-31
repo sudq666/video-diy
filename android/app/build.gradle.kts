@@ -25,8 +25,8 @@ android {
         applicationId = "app.iduanju"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
-        versionCode = System.getenv("VIDEODIY_VERSION_CODE")?.toInt() ?: 142
-        versionName = System.getenv("VIDEODIY_VERSION_NAME") ?: "1.0.42-android"
+        versionCode = System.getenv("VIDEODIY_VERSION_CODE")?.toInt() ?: 143
+        versionName = System.getenv("VIDEODIY_VERSION_NAME") ?: "1.0.43-android"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val localKeystore = rootProject.file("../local-plugins/iduanju-local.jks")
