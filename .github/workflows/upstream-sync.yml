@@ -1,0 +1,86 @@
+name: 上游跟随出包
+
+on:
+  schedule:
+    # 每 UTC 20:00 = 北京时间 04:00，一天一次
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 上游没更新也强制出包
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查上游提交
+        id: chk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/check-upstream.sh
+
+      - name: 是否需要出包
+        id: gate
+        run: |
+          force="${{ github.event_name == 'workflow_dispatch' && inputs.force || 'false' }}"
+          if [ "${{ steps.chk.outputs.chk }}" = "true" ] || [ "$force" = "true" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "上游无更新，本次跳过。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 同步上游源码
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UP_COMMIT: ${{ steps.chk.outputs.upstream }}
+        run: bash scripts/sync-upstream.sh
+
+      - name: 准备 JDK
+        if: steps.gate.outputs.go == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 准备 Android SDK
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$sdkmanager" "platform-tools" "platforms;android-35" "build-tools;36.0.0" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+
+      - name: 出包并发布
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UP_COMMIT: ${{ steps.chk.outputs.upstream }}
+          VIDEODIY_KEYSTORE_B64: ${{ secrets.VIDEODIY_KEYSTORE_B64 }}
+          VIDEODIY_KEYSTORE_PASSWORD: ${{ secrets.VIDEODIY_KEYSTORE_PASSWORD }}
+          VIDEODIY_KEY_ALIAS: ${{ secrets.VIDEODIY_KEY_ALIAS }}
+        run: bash scripts/build-and-release.sh
+
+      - name: 失败时开 issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "上游跟随出包失败 $(date +%F)" \
+            --body "运行记录：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          常见原因：上游大改目录/依赖，或我们的补丁需要重新应用。看日志修一次即可，之后会继续自动跟随。"
