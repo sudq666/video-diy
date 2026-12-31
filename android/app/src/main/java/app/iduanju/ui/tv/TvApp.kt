@@ -25,8 +25,11 @@ import androidx.navigation.compose.rememberNavController
 import app.iduanju.ui.components.LocalReduceMotion
 import app.iduanju.ui.components.rememberSystemReduceMotion
 import app.iduanju.ui.tv.components.LocalTvOverlayHost
+import app.iduanju.ui.tv.components.TvOverlay
 import app.iduanju.ui.tv.components.TvOverlayHost
 import app.iduanju.ui.tv.components.TvOverlayLayer
+import app.iduanju.ui.tv.components.TvOverlaySpec
+import app.iduanju.ui.tv.components.TvOverlayVariant
 import app.iduanju.ui.tv.components.TvToastView
 import app.iduanju.ui.tv.focus.LocalTvAtTabRoot
 import app.iduanju.ui.tv.focus.LocalTvHooks
@@ -57,8 +60,12 @@ fun TvApp(activity: TvActivity) {
     val dispatcher = remember(registry, hooks, overlays) { TvKeyDispatcher(registry, hooks, { overlays.top?.onKey }) { TvFocusEngine.focusContent(registry) } }
     val updater = app.iduanju.IdjApp.instance.updater
     val back: () -> Unit = {
-        // 顶层更新弹窗优先接管返回键（下载中也允许退出）。
-        if (updater.offer != null) {
+        // 域名授权确认框优先接管返回键：返回即拒绝，解除阻塞等待。
+        val authPending = app.iduanju.ui.components.DomainAuthHost.pending
+        if (authPending != null) {
+            authPending.finish(app.iduanju.ui.components.DomainAuthHost.Decision.DENY)
+        } else if (updater.offer != null) {
+            // 顶层更新弹窗优先接管返回键（下载中也允许退出）。
             updater.onBackRequest()
         } else when {
             overlays.closeTop() -> Unit
@@ -79,6 +86,50 @@ fun TvApp(activity: TvActivity) {
     DisposableEffect(activity) { onDispose { activity.onBackKey = null } }
     LaunchedEffect(tab.route) { exit.reset() }
     LaunchedEffect(Unit) { updater.autoCheck() }
+    // 更新弹窗走主树 TvOverlayHost 弹层，按钮纳入 TV 焦点体系（可聚焦、有高亮环），不再用独立 Dialog。
+    val updateLayer = remember { mutableStateOf<TvOverlay?>(null) }
+    LaunchedEffect(updater.offer) {
+        val current = updateLayer.value
+        if (updater.offer != null) {
+            if (current == null) {
+                val layer = overlays.open(
+                    TvOverlaySpec(
+                        title = app.iduanju.update.updaterDialogTitle(updater),
+                        subtitle = app.iduanju.update.updaterDialogSubtitle(updater),
+                        variant = TvOverlayVariant.Center,
+                        autofocusKey = "update:cancel",
+                    ) { app.iduanju.update.TvUpdatePanel(updater) },
+                )
+                updateLayer.value = layer
+            }
+        } else {
+            if (current != null) overlays.close(current)
+            updateLayer.value = null
+        }
+    }
+    // 域名授权确认框走主树 TvOverlayHost 弹层，按钮纳入 TV 焦点体系（可聚焦、有高亮环），不再用独立 Dialog。
+    val authLayer = remember { mutableStateOf<TvOverlay?>(null) }
+    LaunchedEffect(app.iduanju.ui.components.DomainAuthHost.pending) {
+        val current = authLayer.value
+        val req = app.iduanju.ui.components.DomainAuthHost.pending
+        if (req != null) {
+            if (current == null) {
+                val focusKey = if (req.wildcard != null) "domain:wildcard" else "domain:host"
+                val layer = overlays.open(
+                    TvOverlaySpec(
+                        title = "允许插件访问新域名？",
+                        subtitle = "插件「${req.pluginName}」请求访问未声明的公网域名",
+                        variant = TvOverlayVariant.Center,
+                        autofocusKey = focusKey,
+                    ) { TvDomainAuthPanel(req) },
+                )
+                authLayer.value = layer
+            }
+        } else {
+            if (current != null) overlays.close(current)
+            authLayer.value = null
+        }
+    }
     TvAppShell(TvAppModel(registry, hooks, overlays, toast, nav, tab.current, tab.isAtRoot, dispatcher, back))
     // 在 NavHost 之后注册，系统返回也先处理弹层和当前页。
     BackHandler(onBack = back)
@@ -117,9 +168,7 @@ private fun TvAppShell(m: TvAppModel) {
             TvAppBody(m)
             TvOverlayLayer(m.overlays)
             TvToastView(m.toast)
-            app.iduanju.update.UpdateDialog(app.iduanju.IdjApp.instance.updater, isTv = true)
             app.iduanju.ui.components.SiteVerifyHostOverlay()
-            app.iduanju.ui.components.DomainAuthHostOverlay()
         }
     }
 }

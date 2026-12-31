@@ -123,6 +123,96 @@ fun UpdateDialog(u: AppUpdater, isTv: Boolean = false) {
     }
 }
 
+/** 更新弹窗标题（供 TV 主树弹层的表头使用）。 */
+internal fun updaterDialogTitle(u: AppUpdater): String {
+    val r = u.offer ?: return ""
+    val cmp = AppRelease.compare(r.version, u.currentVersion)
+    return when {
+        cmp < 0 -> "回退到版本 ${r.versionName}"
+        cmp == 0 -> "重新安装 ${r.versionName}"
+        else -> "发现新版本 ${r.versionName}"
+    }
+}
+
+/** 更新弹窗副标题：当前版本 · 安装包大小 · 镜像校验说明。 */
+internal fun updaterDialogSubtitle(u: AppUpdater): String {
+    val r = u.offer ?: return ""
+    return buildString {
+        append("当前 ${u.currentVersion.joinToString(".")} · 安装包 ${"%.1f".format(r.apkSize / 1048576.0)} MB")
+        if (u.mirrorPrefix.isNotEmpty() && !r.sha256.isNullOrBlank()) append(" · 镜像加速（SHA-256 校验）")
+    }
+}
+
+/**
+ * TV 更新面板：作为主树 TvOverlayHost 的 Center 弹层内容渲染，按钮走 TV 焦点体系，
+ * 可被遥控器聚焦并显示高亮环；不再使用 Compose 独立 Dialog（脱离主树焦点 scope）。
+ */
+@Composable
+internal fun TvUpdatePanel(u: AppUpdater) {
+    val r = u.offer ?: return
+    val c = IdjThemeColors
+    val scope = rememberCoroutineScope()
+    var hint by remember(r.tag) { mutableStateOf<String?>(null) }
+    val phase = u.phase
+    val downloading = phase is AppUpdater.Phase.Downloading
+    val notes = remember(r.tag) { AppRelease.plainNotes(r.notes).ifBlank { r.name } }
+    val cmp = remember(r.tag, u.currentVersion) { AppRelease.compare(r.version, u.currentVersion) }
+    val isDowngrade = cmp < 0
+    val isSame = cmp == 0
+    val primaryLabel = when (phase) {
+        is AppUpdater.Phase.Downloading -> "下载中…"
+        is AppUpdater.Phase.Ready -> "安装"
+        is AppUpdater.Phase.Failed -> "重试"
+        AppUpdater.Phase.Idle -> when {
+            isDowngrade -> "下载旧版"
+            isSame -> "下载重装"
+            else -> "更新"
+        }
+    }
+
+    fun runConfirm() {
+        when (phase) {
+            is AppUpdater.Phase.Ready -> { if (!u.install(phase.file)) hint = "请允许 i短剧「安装未知应用」，返回后再点一次「安装」。" }
+            is AppUpdater.Phase.Failed -> { scope.launch { u.download(r) } }
+            AppUpdater.Phase.Idle -> { scope.launch { u.download(r) } }
+            else -> {}
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (isDowngrade) {
+            Text(
+                "提示：Android 系统不支持直接覆盖降级。如安装提示冲突，请先在「数据备份与迁移」导出备份，卸载当前版本后再安装此旧版 APK。",
+                color = c.accentWarm,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+            )
+        }
+        when (phase) {
+            is AppUpdater.Phase.Downloading -> {
+                val p = if (phase.total > 0) phase.read.toFloat() / phase.total else 0f
+                GlassProgressBar({ p }, height = 5.dp)
+                Text("正在下载 ${(p * 100).toInt()}%", color = c.secondary, fontSize = 12.sp)
+            }
+            is AppUpdater.Phase.Failed -> Text(phase.message, color = c.accentWarm, fontSize = 13.sp, lineHeight = 18.sp)
+            else -> {}
+        }
+        hint?.let { Text(it, color = c.accent, fontSize = 13.sp, lineHeight = 18.sp) }
+        Text(notes, color = c.text, fontSize = 14.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(18.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+        ) {
+            if (!downloading) TvButton("update:cancel", "取消", onClick = u::onBackRequest)
+            if (!downloading && !isDowngrade && !isSame) {
+                TvButton("update:ignore", "忽略", tone = TvButtonTone.Glass, onClick = { u.ignore(r) })
+            }
+            TvButton("update:ok", primaryLabel, tone = TvButtonTone.Primary, enabled = !downloading, onClick = { runConfirm() })
+        }
+    }
+}
+
 /** Android 历史版本列表：支持查看全部 Android 发布版本，点击即可升级或下载旧版回退。 */
 @Composable
 fun ReleaseListDialog(u: AppUpdater, onDismiss: () -> Unit) {
