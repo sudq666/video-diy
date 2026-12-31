@@ -25,8 +25,8 @@ android {
         applicationId = "app.iduanju"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
-        versionCode = 142
-        versionName = "1.0.42-android"
+        versionCode = System.getenv("VIDEODIY_VERSION_CODE")?.toInt() ?: 142
+        versionName = System.getenv("VIDEODIY_VERSION_NAME") ?: "1.0.42-android"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val localKeystore = rootProject.file("../local-plugins/iduanju-local.jks")
@@ -37,7 +37,7 @@ android {
             if (!envKeystore.isNullOrBlank()) {
                 storeFile = file(envKeystore)
                 storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = "iduanju"
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "iduanju"
                 keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
             } else if (localKeystore.isFile) {
                 storeFile = localKeystore
