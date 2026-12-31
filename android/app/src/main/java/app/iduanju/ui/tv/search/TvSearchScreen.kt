@@ -84,11 +84,12 @@ fun TvSearchScreen(vm: TvSearchState = viewModel()) {
 
 @Composable
 private fun SearchSide(vm: TvSearchState, sources: List<TvSource>, onSubmit: () -> Unit, modifier: Modifier = Modifier) {
+    val host = LocalTvOverlayHost.current
     CompositionLocalProvider(LocalTvCatchAll provides SEARCH_SIDE) {
         Column(modifier) {
-            SearchField(vm, placeholderFor(vm.activeSource(sources), sources.size), onSubmit)
+            SearchField(vm, placeholderFor(vm.activeSource(sources), sources.size), host, onSubmit)
             SearchKeyboard(onEdit = { vm.query = applySearchKey(vm.query, it) })
-            Text("选中搜索框后按 OK 输入中文", color = IdjThemeColors.secondary, fontSize = TvDimens.textSmall, modifier = Modifier.padding(top = TvDimens.spaceSm))
+            Text("选中搜索框后按 OK 输入中文，或选「扫码」用手机打字", color = IdjThemeColors.secondary, fontSize = TvDimens.textSmall, modifier = Modifier.padding(top = TvDimens.spaceSm))
             SearchSuggestions(vm.currentSuggestions(sources)) { vm.query = it }
         }
     }

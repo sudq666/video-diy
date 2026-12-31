@@ -38,6 +38,9 @@ import app.iduanju.ui.tv.components.TvChip
 import app.iduanju.ui.tv.components.TvEllipsis
 import app.iduanju.ui.tv.components.TvIcon
 import app.iduanju.ui.tv.components.TvIconView
+import app.iduanju.ui.tv.components.TvOverlayHost
+import app.iduanju.ui.tv.components.TvTextEntrySpec
+import app.iduanju.ui.tv.components.openTextEntry
 import app.iduanju.ui.tv.focus.LocalTvHooks
 import app.iduanju.ui.tv.focus.TvCatchAll
 import app.iduanju.ui.tv.focus.tvFocus
@@ -47,6 +50,7 @@ import app.iduanju.ui.tv.theme.TvDimens
 val SEARCH_SIDE = TvCatchAll("search-side")
 val SEARCH_MAIN = TvCatchAll("search-main")
 const val FIELD_KEY = "search:field"
+const val SCAN_KEY = "search:scan"
 const val SUBMIT_KEY = "search:submit"
 private const val SIDE_ZONE = "search:side"
 private val PillShape = RoundedCornerShape(50)
@@ -71,7 +75,7 @@ fun SearchAutoSubmit(vm: TvSearchState, sources: List<app.iduanju.ui.tv.source.T
  * 输入法打开时方向键交给输入框与输入法；关闭后焦点回到搜索框。
  */
 @Composable
-fun SearchField(vm: TvSearchState, placeholder: String, onSubmit: () -> Unit) {
+fun SearchField(vm: TvSearchState, placeholder: String, host: TvOverlayHost, onSubmit: () -> Unit) {
     val hooks = LocalTvHooks.current
     val keyboard = LocalSoftwareKeyboardController.current
     hooks.isTextInputActive = vm.isEditing
@@ -80,6 +84,25 @@ fun SearchField(vm: TvSearchState, placeholder: String, onSubmit: () -> Unit) {
             if (vm.isEditing) TextField(vm, placeholder, keyboard, onSubmit)
             else FieldButton(vm, placeholder) { vm.isEditing = true }
         }
+        TvButton(
+            key = SCAN_KEY,
+            text = "扫码",
+            onClick = {
+                openTextEntry(
+                    host,
+                    TvTextEntrySpec(
+                        title = "手机扫码搜索",
+                        value = vm.query,
+                        placeholder = placeholder,
+                    ) { next ->
+                        vm.query = next
+                        vm.submit()
+                    },
+                )
+            },
+            zone = SIDE_ZONE,
+            nav = mapOf(TvKey.Direction.Up to FIELD_KEY),
+        )
         TvButton(key = SUBMIT_KEY, text = "搜索", onClick = { keyboard?.hide(); vm.isEditing = false; onSubmit() }, zone = SIDE_ZONE, nav = mapOf(TvKey.Direction.Up to FIELD_KEY))
     }
 }
