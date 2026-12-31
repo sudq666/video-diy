@@ -94,6 +94,13 @@ class AppUpdater(private val ctx: Context) {
     fun ignore(r: AppRelease) { sp.edit().putString(KEY_IGNORED, r.tag).apply(); dismiss() }
     fun dismiss() { offer = null; if (phase !is Phase.Downloading) phase = Phase.Idle }
 
+    /** TV 返回键：关闭顶层更新弹窗，下载中也允许退出（后台下载结果留在缓存，不再自动弹起）。 */
+    fun onBackRequest() {
+        if (offer == null) return
+        if (phase is Phase.Downloading) phase = Phase.Idle
+        dismiss()
+    }
+
     fun selectRelease(r: AppRelease) {
         present(r)
     }
@@ -104,10 +111,15 @@ class AppUpdater(private val ctx: Context) {
         phase = if (f.isFile && f.length() == r.apkSize) Phase.Ready(f) else Phase.Idle
     }
 
+    /** Mirror prefixes to try: the user-configured one first, then the built-in presets. */
+    private fun mirrorPrefixes(): List<String> = buildList {
+        if (mirrorPrefix.isNotEmpty()) add(mirrorPrefix)
+        addAll(AppRelease.MIRROR_PRESETS)
+    }.distinct()
+
     private suspend fun fetchReleasesJson(): String = withContext(Dispatchers.IO) {
-        val mirror = mirrorPrefix
         val urls = buildList {
-            if (mirror.isNotEmpty()) add(AppRelease.applyMirror(AppRelease.API, mirror))
+            mirrorPrefixes().forEach { add(AppRelease.applyMirror(AppRelease.API, it)) }
             add(AppRelease.API)
         }.distinct()
         var lastError: Exception? = null
@@ -143,11 +155,11 @@ class AppUpdater(private val ctx: Context) {
             withContext(Dispatchers.IO) {
                 dir.listFiles()?.forEach { it.delete() } // old APKs
                 val part = File(dir, "download.part")
-                val mirror = mirrorPrefix
-                // Third-party mirrors are ONLY used when GitHub provides a verifiable SHA-256 digest.
+                // Mirrors are only used when a verifiable SHA-256 digest exists (asset digest or release notes).
+                val mirrors = mirrorPrefixes()
                 val candidates = buildList {
-                    if (mirror.isNotEmpty() && !r.sha256.isNullOrBlank()) {
-                        add(AppRelease.applyMirror(r.apkUrl, mirror) to true)
+                    if (!r.sha256.isNullOrBlank()) {
+                        mirrors.forEach { add(AppRelease.applyMirror(r.apkUrl, it) to true) }
                     }
                     add(r.apkUrl to false)
                 }.distinctBy { it.first }

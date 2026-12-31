@@ -55,8 +55,12 @@ fun TvApp(activity: TvActivity) {
     val tab = rememberTabState(nav)
     val exit = remember { TvExitGuard(activity, toast) }
     val dispatcher = remember(registry, hooks, overlays) { TvKeyDispatcher(registry, hooks, { overlays.top?.onKey }) { TvFocusEngine.focusContent(registry) } }
+    val updater = app.iduanju.IdjApp.instance.updater
     val back: () -> Unit = {
-        when {
+        // 顶层更新弹窗优先接管返回键（下载中也允许退出）。
+        if (updater.offer != null) {
+            updater.onBackRequest()
+        } else when {
             overlays.closeTop() -> Unit
             hooks.pageBack?.invoke() == true -> Unit
             !tab.isAtRoot -> {
@@ -74,7 +78,6 @@ fun TvApp(activity: TvActivity) {
     SideEffect { activity.onBackKey = { dispatcher.preview(it, back) } }
     DisposableEffect(activity) { onDispose { activity.onBackKey = null } }
     LaunchedEffect(tab.route) { exit.reset() }
-    val updater = app.iduanju.IdjApp.instance.updater
     LaunchedEffect(Unit) { updater.autoCheck() }
     TvAppShell(TvAppModel(registry, hooks, overlays, toast, nav, tab.current, tab.isAtRoot, dispatcher, back))
     // 在 NavHost 之后注册，系统返回也先处理弹层和当前页。
@@ -114,7 +117,7 @@ private fun TvAppShell(m: TvAppModel) {
             TvAppBody(m)
             TvOverlayLayer(m.overlays)
             TvToastView(m.toast)
-            app.iduanju.update.UpdateDialog(app.iduanju.IdjApp.instance.updater)
+            app.iduanju.update.UpdateDialog(app.iduanju.IdjApp.instance.updater, isTv = true)
             app.iduanju.ui.components.SiteVerifyHostOverlay()
             app.iduanju.ui.components.DomainAuthHostOverlay()
         }

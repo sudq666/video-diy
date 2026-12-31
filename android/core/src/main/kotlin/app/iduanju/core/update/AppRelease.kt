@@ -98,6 +98,9 @@ data class AppRelease(
                 val assets = r.optJSONArray("assets") ?: continue
                 val apk = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
                     .firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) } ?: continue
+                val digest = apk.optString("digest").takeIf { it.startsWith("sha256:") }
+                    ?.removePrefix("sha256:")?.lowercase()
+                val bodySha = parseSha256(r.optString("body"))
                 out += AppRelease(
                     tag = tag, version = ver,
                     name = r.optString("name").ifBlank { tag },
@@ -105,7 +108,7 @@ data class AppRelease(
                     apkUrl = apk.optString("browser_download_url"),
                     apkName = apk.optString("name"),
                     apkSize = apk.optLong("size"),
-                    sha256 = apk.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:")?.lowercase(),
+                    sha256 = digest ?: bodySha,
                     htmlUrl = r.optString("html_url"),
                     publishedAt = r.optString("published_at"),
                 )
@@ -115,6 +118,16 @@ data class AppRelease(
 
         /** Newest non-draft release that carries an .apk (supports both unified releases and legacy `*-android` tags). */
         fun newestAndroid(json: String): AppRelease? = allAndroid(json).firstOrNull()
+
+        /**
+         * Extracts the SHA-256 written in release notes as `sha256=<64hex>`. GitHub release assets
+         * do not expose a verifiable digest, so the release notes are the source of truth for mirror packages.
+         */
+        fun parseSha256(notes: String?): String? {
+            if (notes.isNullOrBlank()) return null
+            val m = Regex("(?im)^sha256=([0-9a-fA-F]{64})").find(notes)
+            return m?.groupValues?.get(1)?.lowercase()
+        }
 
         /** Strips markdown noise (headings, bold, code fences, the 校验 block) so the notes read cleanly in a dialog. */
         fun plainNotes(md: String): String = md.substringBefore("### 校验").lines()

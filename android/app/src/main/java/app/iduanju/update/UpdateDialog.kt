@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.iduanju.core.update.AppRelease
 import app.iduanju.ui.components.ButtonTone
+import app.iduanju.ui.tv.components.TvButton
+import app.iduanju.ui.tv.components.TvButtonTone
 import app.iduanju.ui.components.DialogAction
 import app.iduanju.ui.components.GlassAlert
 import app.iduanju.ui.components.GlassProgressBar
@@ -30,7 +32,7 @@ import kotlinx.coroutines.launch
 
 /** 发现新版本 / 回退历史版本: notes, then 下载 → progress → 安装 (system installer). */
 @Composable
-fun UpdateDialog(u: AppUpdater) {
+fun UpdateDialog(u: AppUpdater, isTv: Boolean = false) {
     val r = u.offer ?: return
     val c = IdjThemeColors
     val scope = rememberCoroutineScope()
@@ -51,25 +53,31 @@ fun UpdateDialog(u: AppUpdater) {
         isSame -> "下载重装"
         else -> "更新"
     }
-    val confirm = when (phase) {
-        is AppUpdater.Phase.Downloading -> DialogAction("下载中…", ButtonTone.Primary, loading = true) {}
-        is AppUpdater.Phase.Ready -> DialogAction("安装", ButtonTone.Primary) {
-            if (!u.install(phase.file)) hint = "请允许 i短剧「安装未知应用」，返回后再点一次「安装」。"
+    val primaryLabel = when (phase) {
+        is AppUpdater.Phase.Downloading -> "下载中…"
+        is AppUpdater.Phase.Ready -> "安装"
+        is AppUpdater.Phase.Failed -> "重试"
+        AppUpdater.Phase.Idle -> idleLabel
+    }
+    fun runConfirm() {
+        when (phase) {
+            is AppUpdater.Phase.Ready -> { if (!u.install(phase.file)) hint = "请允许 i短剧「安装未知应用」，返回后再点一次「安装」。" }
+            is AppUpdater.Phase.Failed -> { scope.launch { u.download(r) } }
+            AppUpdater.Phase.Idle -> { scope.launch { u.download(r) } }
+            else -> {}
         }
-        is AppUpdater.Phase.Failed -> DialogAction("重试", ButtonTone.Primary) { scope.launch { u.download(r) } }
-        AppUpdater.Phase.Idle -> DialogAction(idleLabel, ButtonTone.Primary) { scope.launch { u.download(r) } }
     }
     GlassAlert(
-        onDismissRequest = { if (phase !is AppUpdater.Phase.Downloading) u.dismiss() },
+        onDismissRequest = u::onBackRequest,
         title = title,
         icon = Icons.Outlined.SystemUpdate,
-        dismissible = !downloading,
+        dismissible = true,
         message = buildString {
             append("当前 ${u.currentVersion.joinToString(".")} · 安装包 ${"%.1f".format(r.apkSize / 1048576.0)} MB")
             if (u.mirrorPrefix.isNotEmpty() && !r.sha256.isNullOrBlank()) append(" · 镜像加速（SHA-256 校验）")
         },
-        actions = buildList {
-            add(confirm)
+        actions = if (isTv) emptyList() else buildList {
+            add(DialogAction(primaryLabel, ButtonTone.Primary, enabled = !downloading, loading = downloading) { runConfirm() })
             if (!downloading) {
                 add(DialogAction(if (isDowngrade || isSame) "取消" else "稍后") { u.dismiss() })
                 if (!isDowngrade && !isSame) {
@@ -98,6 +106,19 @@ fun UpdateDialog(u: AppUpdater) {
             }
             hint?.let { Text(it, color = c.accent, fontSize = 13.sp, lineHeight = 18.sp) }
             Text(notes, color = c.text, fontSize = 14.sp, lineHeight = 20.sp)
+            if (isTv) {
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                ) {
+                    if (!downloading) TvButton("update:cancel", "取消", onClick = u::onBackRequest)
+                    if (!downloading && !isDowngrade && !isSame) {
+                        TvButton("update:ignore", "忽略", tone = TvButtonTone.Glass, onClick = { u.ignore(r) })
+                    }
+                    TvButton("update:ok", primaryLabel, tone = TvButtonTone.Primary, enabled = !downloading, onClick = { runConfirm() })
+                }
+            }
         }
     }
 }
