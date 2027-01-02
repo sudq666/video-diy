@@ -1,10 +1,10 @@
 {
   "upstream": "my-name-is-alan/iDuanJu",
   "upstream_commit": "620d952e997b4b9202a67e721a5a9e43efe19d13",
-  "versionCode": 146,
-  "versionName": "1.0.46-android",
-  "tag": "v1.0.46-android",
-  "asset": "video-diy-1.0.46-android.apk",
+  "versionCode": 147,
+  "versionName": "1.0.47-android",
+  "tag": "v1.0.47-android",
+  "asset": "video-diy-1.0.47-android.apk",
   "size": 28206734,
-  "sha256": "3fa2ce357045949a72195b74882593efb5bcbc0d26c7592f2e0e450d472ea483"
+  "sha256": "7788682a6ff7c924ba6463ee19de0e8275d36d0201a0f0891dd99a460138c678"
 }
